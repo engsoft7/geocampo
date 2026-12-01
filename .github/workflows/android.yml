@@ -297,7 +297,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set -euo pipefail
+            set -eu
             APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"
             APK="$(find /tmp/apk -maxdepth 1 -name '*.apk' ! -name '*-debug.apk' -print -quit)"
             if [ -z "${APK}" ]; then APK="$(find /tmp/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
