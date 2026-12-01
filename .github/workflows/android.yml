@@ -297,40 +297,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set -eu
-            APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"
-            # Resolve paths from the emulator action working directory.
-            # Custom CI variables are not reliably exported into its script.
-            WORKSPACE="$(pwd)"
-            APK_DIR="${WORKSPACE}/artifacts/apk"
-            echo "Smoke-test working directory: ${WORKSPACE}"
-            echo "APK directory: ${APK_DIR}"
-            ls -lah "${APK_DIR}" || true
-            APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*.apk' ! -name '*-debug.apk' -print -quit)"
-            if [ -z "${APK}" ]; then APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*-debug.apk' -print -quit)"; fi
-            if [ -z "${APK}" ]; then
-              echo "::error::APK não encontrado em ${APK_DIR}; arquivos .apk visíveis:"
-              find "${WORKSPACE}" -type f -name '*.apk' -print 2>/dev/null | head -50 || true
-              exit 1
-            fi
-            echo "APK selecionado: ${APK}"
-            AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
-            APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"
-            if [ "${APK_ID}" != "${APP_ID}" ]; then
-              echo "::error::Package ID inesperado no APK: esperado ${APP_ID}, encontrado ${APK_ID:-ausente}"
-              exit 1
-            fi
-            adb install -r -g "${APK}"
-            adb logcat -c
-            adb shell am start -W -n "${APP_ID}/.QFieldActivity" || adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1
-            sleep 90
-            adb exec-out screencap -p > ${WORKSPACE}/artifacts/apk/screenshot.png
-            adb logcat -d > ${WORKSPACE}/artifacts/apk/logcat.txt
-            echo "---- possible errors ----"
-            grep -iE "qml|fatal|crash|error|exception|ANR in" ${WORKSPACE}/artifacts/apk/logcat.txt | grep -v "^.*GoogleApiManager" | head -100 || true
-            if ! adb shell pidof "${APP_ID}" >/dev/null 2>&1; then echo "::error::O processo do GeoCampo não permaneceu ativo após a inicialização"; exit 1; fi
-            if [ ! -s ${WORKSPACE}/artifacts/apk/screenshot.png ] || [ "$(wc -c < ${WORKSPACE}/artifacts/apk/screenshot.png)" -lt 10000 ]; then echo "::error::Captura de tela ausente ou pequena demais"; exit 1; fi
-            if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" ${WORKSPACE}/artifacts/apk/logcat.txt; then echo "::error::Falha fatal/ANR durante inicialização; consulte logcat.txt"; exit 1; fi
+            set -eu; APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"; WORKSPACE="$(pwd)"; APK_DIR="${WORKSPACE}/artifacts/apk"; echo "Smoke-test working directory: ${WORKSPACE}"; echo "APK directory: ${APK_DIR}"; ls -lah "${APK_DIR}" || true; APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*.apk' ! -name '*-debug.apk' -print -quit)"; if [ -z "${APK}" ]; then APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*-debug.apk' -print -quit)"; fi; if [ -z "${APK}" ]; then echo "::error::APK not found in ${APK_DIR}"; find "${WORKSPACE}" -type f -name '*.apk' -print 2>/dev/null | head -50 || true; exit 1; fi; echo "Selected APK: ${APK}"; AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"; APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"; if [ "${APK_ID}" != "${APP_ID}" ]; then echo "::error::Unexpected APK package ID: expected ${APP_ID}, found ${APK_ID:-missing}"; exit 1; fi; adb install -r -g "${APK}"; adb logcat -c; adb shell am start -W -n "${APP_ID}/.QFieldActivity" || adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1; sleep 90; adb exec-out screencap -p > "${WORKSPACE}/artifacts/apk/screenshot.png"; adb logcat -d > "${WORKSPACE}/artifacts/apk/logcat.txt"; echo "---- possible errors ----"; grep -iE "qml|fatal|crash|error|exception|ANR in" "${WORKSPACE}/artifacts/apk/logcat.txt" | grep -v "^.*GoogleApiManager" | head -100 || true; if ! adb shell pidof "${APP_ID}" >/dev/null 2>&1; then echo "::error::GeoCampo process did not remain active after startup"; exit 1; fi; if [ ! -s "${WORKSPACE}/artifacts/apk/screenshot.png" ] || [ "$(wc -c < "${WORKSPACE}/artifacts/apk/screenshot.png")" -lt 10000 ]; then echo "::error::Screenshot is missing or too small"; exit 1; fi; if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" "${WORKSPACE}/artifacts/apk/logcat.txt"; then echo "::error::Fatal error/ANR during startup; see logcat.txt"; exit 1; fi
 
       - name: 📤 Upload smoke test results
         if: always() && (github.event_name == 'pull_request' || inputs.smoke_test)
