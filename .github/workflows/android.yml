@@ -249,7 +249,7 @@ jobs:
           STOREPASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
         run: |
           cmake --build "${{ env.CMAKE_BUILD_DIR }}" --target bundle --config Release
-          mkdir -p /tmp/apk
+          mkdir -p ${GITHUB_WORKSPACE}/artifacts/apk
           OUT="${{ env.CMAKE_BUILD_DIR }}/src/app/android-build/build/outputs/apk"
           RELEASE_APK="${OUT}/release/android-build-release-signed.apk"
           DEBUG_APK="${OUT}/debug/android-build-debug.apk"
@@ -259,24 +259,24 @@ jobs:
               echo "::error::Release ${CI_TAG} bloqueada: APK Release assinado não foi gerado. Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD e ANDROID_STORE_PASSWORD."
               exit 1
             fi
-            cp "${RELEASE_APK}" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
+            cp "${RELEASE_APK}" "${GITHUB_WORKSPACE}/artifacts/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
           else
             if [ -f "${RELEASE_APK}" ]; then
-              cp "${RELEASE_APK}" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
+              cp "${RELEASE_APK}" "${GITHUB_WORKSPACE}/artifacts/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
             fi
             if [ -f "${DEBUG_APK}" ]; then
-              cp "${DEBUG_APK}" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}-debug.apk"
+              cp "${DEBUG_APK}" "${GITHUB_WORKSPACE}/artifacts/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}-debug.apk"
             fi
           fi
 
-          ls -lh /tmp/apk
-          test -n "$(find /tmp/apk -maxdepth 1 -name '*.apk' -print -quit)"
+          ls -lh ${GITHUB_WORKSPACE}/artifacts/apk
+          test -n "$(find ${GITHUB_WORKSPACE}/artifacts/apk -maxdepth 1 -name '*.apk' -print -quit)"
 
       - name: 📤 Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apk-${{ github.run_id }}
-          path: /tmp/apk/*.apk
+          path: ${GITHUB_WORKSPACE}/artifacts/apk/*.apk
 
       - name: 🔌 Enable KVM for the emulator
         if: github.event_name == 'pull_request' || inputs.smoke_test
@@ -299,8 +299,8 @@ jobs:
           script: |
             set -eu
             APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"
-            APK="$(find /tmp/apk -maxdepth 1 -name '*.apk' ! -name '*-debug.apk' -print -quit)"
-            if [ -z "${APK}" ]; then APK="$(find /tmp/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
+            APK="$(find ${GITHUB_WORKSPACE}/artifacts/apk -maxdepth 1 -name '*.apk' ! -name '*-debug.apk' -print -quit)"
+            if [ -z "${APK}" ]; then APK="$(find ${GITHUB_WORKSPACE}/artifacts/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
             test -n "${APK}"
             AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
             APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"
@@ -312,13 +312,13 @@ jobs:
             adb logcat -c
             adb shell am start -W -n "${APP_ID}/.QFieldActivity" || adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1
             sleep 90
-            adb exec-out screencap -p > /tmp/apk/screenshot.png
-            adb logcat -d > /tmp/apk/logcat.txt
+            adb exec-out screencap -p > ${GITHUB_WORKSPACE}/artifacts/apk/screenshot.png
+            adb logcat -d > ${GITHUB_WORKSPACE}/artifacts/apk/logcat.txt
             echo "---- possible errors ----"
-            grep -iE "qml|fatal|crash|error|exception|ANR in" /tmp/apk/logcat.txt | grep -v "^.*GoogleApiManager" | head -100 || true
+            grep -iE "qml|fatal|crash|error|exception|ANR in" ${GITHUB_WORKSPACE}/artifacts/apk/logcat.txt | grep -v "^.*GoogleApiManager" | head -100 || true
             if ! adb shell pidof "${APP_ID}" >/dev/null 2>&1; then echo "::error::O processo do GeoCampo não permaneceu ativo após a inicialização"; exit 1; fi
-            if [ ! -s /tmp/apk/screenshot.png ] || [ "$(wc -c < /tmp/apk/screenshot.png)" -lt 10000 ]; then echo "::error::Captura de tela ausente ou pequena demais"; exit 1; fi
-            if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" /tmp/apk/logcat.txt; then echo "::error::Falha fatal/ANR durante inicialização; consulte logcat.txt"; exit 1; fi
+            if [ ! -s ${GITHUB_WORKSPACE}/artifacts/apk/screenshot.png ] || [ "$(wc -c < ${GITHUB_WORKSPACE}/artifacts/apk/screenshot.png)" -lt 10000 ]; then echo "::error::Captura de tela ausente ou pequena demais"; exit 1; fi
+            if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" ${GITHUB_WORKSPACE}/artifacts/apk/logcat.txt; then echo "::error::Falha fatal/ANR durante inicialização; consulte logcat.txt"; exit 1; fi
 
       - name: 📤 Upload smoke test results
         if: always() && (github.event_name == 'pull_request' || inputs.smoke_test)
@@ -326,8 +326,8 @@ jobs:
         with:
           name: smoke-test-${{ github.run_id }}
           path: |
-            /tmp/apk/logcat.txt
-            /tmp/apk/screenshot.png
+            ${GITHUB_WORKSPACE}/artifacts/apk/logcat.txt
+            ${GITHUB_WORKSPACE}/artifacts/apk/screenshot.png
 
   publish-release:
     needs: build
