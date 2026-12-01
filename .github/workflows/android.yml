@@ -303,7 +303,7 @@ jobs:
             if [ -z "${APK}" ]; then APK="$(find /tmp/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
             test -n "${APK}"
             AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
-            APK_ID="$("${AAPT}" dump badging "${APK}" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -1)"
+            APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"
             if [ "${APK_ID}" != "${APP_ID}" ]; then
               echo "::error::Package ID inesperado no APK: esperado ${APP_ID}, encontrado ${APK_ID:-ausente}"
               exit 1
