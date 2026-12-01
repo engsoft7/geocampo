@@ -170,6 +170,9 @@ jobs:
           echo "VCPKG_ARCHIVES_BEFORE=$(find "${VCPKG_DEFAULT_BINARY_CACHE}" -type f | wc -l)" >> $GITHUB_ENV
           source ./scripts/version_number.sh
           source ./scripts/ci/generate-version-details.sh
+          # The generated package name differs for PR beta, dev, and release builds.
+          # Persist it so packaging and emulator smoke tests target the exact APK ID.
+          echo "APP_PACKAGE_NAME=${APP_PACKAGE_NAME}" >> "$GITHUB_ENV"
 
           # Leave time to save the vcpkg cache if building the dependencies from
           # source takes too long; the next run then continues from the cache.
