@@ -52,6 +52,9 @@ jobs:
       - name: 🐣 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: 🔐 Validate Android manifest and network policy
+        run: python3 scripts/ci/validate_android_manifest.py
+
       # Decides whether this run publishes a release (sets CI_TAG, which the
       # CI scripts below turn into release names, version codes and package):
       # - tag pushes and releases published on GitHub: that tag;
@@ -279,15 +282,22 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r -g "$(ls /tmp/apk/*.apk | head -1)"
+            set -euo pipefail
+            APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"
+            APK="$(find /tmp/apk -maxdepth 1 -name '*.apk' ! -name '*-debug.apk' -print -quit)"
+            if [ -z "${APK}" ]; then APK="$(find /tmp/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
+            test -n "${APK}"
+            adb install -r -g "${APK}"
             adb logcat -c
-            adb shell monkey -p "io.github.engsoft7.${APP_PACKAGE_NAME}" -c android.intent.category.LAUNCHER 1
+            adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1
             sleep 90
             adb exec-out screencap -p > /tmp/apk/screenshot.png
             adb logcat -d > /tmp/apk/logcat.txt
             echo "---- possible errors ----"
-            grep -iE "qml|fatal|crash|error|exception" /tmp/apk/logcat.txt | grep -v "^.*GoogleApiManager" | head -100 || true
-            if grep -qE "QQmlApplicationEngine failed|Fatal signal" /tmp/apk/logcat.txt; then echo "::error::O app não abriu no emulador, veja logcat.txt"; exit 1; fi
+            grep -iE "qml|fatal|crash|error|exception|ANR in" /tmp/apk/logcat.txt | grep -v "^.*GoogleApiManager" | head -100 || true
+            if ! adb shell pidof "${APP_ID}" >/dev/null 2>&1; then echo "::error::O processo do GeoCampo não permaneceu ativo após a inicialização"; exit 1; fi
+            if [ ! -s /tmp/apk/screenshot.png ] || [ "$(wc -c < /tmp/apk/screenshot.png)" -lt 10000 ]; then echo "::error::Captura de tela ausente ou pequena demais"; exit 1; fi
+            if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" /tmp/apk/logcat.txt; then echo "::error::Falha fatal/ANR durante inicialização; consulte logcat.txt"; exit 1; fi
 
       - name: 📤 Upload smoke test results
         if: always() && inputs.smoke_test
