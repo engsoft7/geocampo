@@ -248,14 +248,26 @@ jobs:
           cmake --build "${{ env.CMAKE_BUILD_DIR }}" --target bundle --config Release
           mkdir -p /tmp/apk
           OUT="${{ env.CMAKE_BUILD_DIR }}/src/app/android-build/build/outputs/apk"
-          if [ -f "${OUT}/release/android-build-release-signed.apk" ]; then
-            cp "${OUT}/release/android-build-release-signed.apk" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
+          RELEASE_APK="${OUT}/release/android-build-release-signed.apk"
+          DEBUG_APK="${OUT}/debug/android-build-debug.apk"
+
+          if [ -n "${CI_TAG}" ]; then
+            if [ ! -f "${RELEASE_APK}" ]; then
+              echo "::error::Release ${CI_TAG} bloqueada: APK Release assinado não foi gerado. Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD e ANDROID_STORE_PASSWORD."
+              exit 1
+            fi
+            cp "${RELEASE_APK}" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
+          else
+            if [ -f "${RELEASE_APK}" ]; then
+              cp "${RELEASE_APK}" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}.apk"
+            fi
+            if [ -f "${DEBUG_APK}" ]; then
+              cp "${DEBUG_APK}" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}-debug.apk"
+            fi
           fi
-          if [ -f "${OUT}/debug/android-build-debug.apk" ]; then
-            cp "${OUT}/debug/android-build-debug.apk" "/tmp/apk/${CI_PACKAGE_NAME}-${CI_PACKAGE_FILE_SUFFIX}-${ARTIFACT_NAME}-debug.apk"
-          fi
+
           ls -lh /tmp/apk
-          test -n "$(ls /tmp/apk)"
+          test -n "$(find /tmp/apk -maxdepth 1 -name '*.apk' -print -quit)"
 
       - name: 📤 Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -287,9 +299,15 @@ jobs:
             APK="$(find /tmp/apk -maxdepth 1 -name '*.apk' ! -name '*-debug.apk' -print -quit)"
             if [ -z "${APK}" ]; then APK="$(find /tmp/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
             test -n "${APK}"
+            AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
+            APK_ID="$("${AAPT}" dump badging "${APK}" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -1)"
+            if [ "${APK_ID}" != "${APP_ID}" ]; then
+              echo "::error::Package ID inesperado no APK: esperado ${APP_ID}, encontrado ${APK_ID:-ausente}"
+              exit 1
+            fi
             adb install -r -g "${APK}"
             adb logcat -c
-            adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1
+            adb shell am start -W -n "${APP_ID}/.QFieldActivity" || adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1
             sleep 90
             adb exec-out screencap -p > /tmp/apk/screenshot.png
             adb logcat -d > /tmp/apk/logcat.txt
