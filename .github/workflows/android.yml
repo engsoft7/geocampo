@@ -310,7 +310,8 @@ jobs:
           fi
           echo "Selected APK: ${APK}"
           AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
-          APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"
+          APK_BADGING="$("${AAPT}" dump badging "${APK}")"
+          APK_ID="$(printf '%s\\n' "${APK_BADGING}" | awk -F"\047" '/^package: name=/ {print $2; exit}')"
           if [[ "${APK_ID}" != "${APP_ID}" ]]; then
             echo "::error::Unexpected APK package ID: expected ${APP_ID}, found ${APK_ID:-missing}"
             exit 1
