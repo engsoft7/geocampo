@@ -299,9 +299,20 @@ jobs:
           script: |
             set -eu
             APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"
-            APK="$(find ${GITHUB_WORKSPACE}/artifacts/apk -maxdepth 1 -name '*.apk' ! -name '*-debug.apk' -print -quit)"
-            if [ -z "${APK}" ]; then APK="$(find ${GITHUB_WORKSPACE}/artifacts/apk -maxdepth 1 -name '*-debug.apk' -print -quit)"; fi
-            test -n "${APK}"
+            # The emulator action may expose a different GITHUB_WORKSPACE.
+            # CI_BUILD_DIR is set by env_gh.sh to the checkout directory.
+            APK_DIR="${CI_BUILD_DIR:-${GITHUB_WORKSPACE}}/artifacts/apk"
+            echo "Smoke-test working directory: $(pwd)"
+            echo "APK directory: ${APK_DIR}"
+            ls -lah "${APK_DIR}" || true
+            APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*.apk' ! -name '*-debug.apk' -print -quit)"
+            if [ -z "${APK}" ]; then APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*-debug.apk' -print -quit)"; fi
+            if [ -z "${APK}" ]; then
+              echo "::error::APK não encontrado em ${APK_DIR}; arquivos .apk visíveis:"
+              find "${CI_BUILD_DIR:-.}" -type f -name '*.apk' -print 2>/dev/null | head -50 || true
+              exit 1
+            fi
+            echo "APK selecionado: ${APK}"
             AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
             APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"
             if [ "${APK_ID}" != "${APP_ID}" ]; then
