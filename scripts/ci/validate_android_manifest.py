@@ -45,8 +45,9 @@ def main() -> None:
         fail("System trust store is not configured")
     if cleartext == "true" or base.get("cleartextTrafficPermitted") == "true":
         print("::warning::Cleartext HTTP is permitted globally; confirm each required endpoint and restrict it where possible")
-    if "android.permission.RECORD_AUDIO" in permissions:
-        print("::warning::RECORD_AUDIO is declared; verify that an app feature requires microphone access")
+    if "android.permission.RECORD_AUDIO" not in permissions:
+        fail("RECORD_AUDIO is required for audio attachments and video capture with sound")
+    print("::notice::RECORD_AUDIO is retained for audio attachments and video capture with sound")
     print("Android manifest and network-security XML validation passed.")
 
 
