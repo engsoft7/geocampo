@@ -287,6 +287,57 @@ jobs:
 
       # Installs the APK on an emulator, opens it and keeps what Android logged
       # (startup errors, QML errors, crashes) plus a screenshot.
+      - name: 📝 Prepare emulator smoke test script
+        if: github.event_name == 'pull_request' || inputs.smoke_test
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/scripts/ci"
+          cat > "${GITHUB_WORKSPACE}/scripts/ci/android-smoke-test.sh" <<'SMOKE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"
+          APK_DIR="${GITHUB_WORKSPACE}/artifacts/apk"
+          echo "Smoke-test workspace: ${GITHUB_WORKSPACE}"
+          echo "APK directory: ${APK_DIR}"
+          ls -lah "${APK_DIR}"
+          APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*.apk' ! -name '*-debug.apk' -print -quit)"
+          if [[ -z "${APK}" ]]; then
+            APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*-debug.apk' -print -quit)"
+          fi
+          if [[ -z "${APK}" ]]; then
+            echo "::error::APK not found in ${APK_DIR}"
+            find "${GITHUB_WORKSPACE}" -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          echo "Selected APK: ${APK}"
+          AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
+          APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"
+          if [[ "${APK_ID}" != "${APP_ID}" ]]; then
+            echo "::error::Unexpected APK package ID: expected ${APP_ID}, found ${APK_ID:-missing}"
+            exit 1
+          fi
+          adb install -r -g "${APK}"
+          adb logcat -c
+          adb shell am start -W -n "${APP_ID}/.QFieldActivity" || adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1
+          sleep 90
+          adb exec-out screencap -p > "${APK_DIR}/screenshot.png"
+          adb logcat -d > "${APK_DIR}/logcat.txt"
+          echo "---- possible errors ----"
+          grep -iE "qml|fatal|crash|error|exception|ANR in" "${APK_DIR}/logcat.txt" | grep -v "^.*GoogleApiManager" | head -100 || true
+          if ! adb shell pidof "${APP_ID}" >/dev/null 2>&1; then
+            echo "::error::GeoCampo process did not remain active after startup"
+            exit 1
+          fi
+          if [[ ! -s "${APK_DIR}/screenshot.png" ]] || [[ "$(wc -c < "${APK_DIR}/screenshot.png")" -lt 10000 ]]; then
+            echo "::error::Screenshot is missing or too small"
+            exit 1
+          fi
+          if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" "${APK_DIR}/logcat.txt"; then
+            echo "::error::Fatal error/ANR during startup; see logcat.txt"
+            exit 1
+          fi
+          SMOKE
+          chmod +x "${GITHUB_WORKSPACE}/scripts/ci/android-smoke-test.sh"
+
       - name: 🧪 Smoke test on the emulator
         if: github.event_name == 'pull_request' || inputs.smoke_test
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
@@ -296,8 +347,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -eu; APP_ID="io.github.engsoft7.${APP_PACKAGE_NAME}"; WORKSPACE="$(pwd)"; APK_DIR="${WORKSPACE}/artifacts/apk"; echo "Smoke-test working directory: ${WORKSPACE}"; echo "APK directory: ${APK_DIR}"; ls -lah "${APK_DIR}" || true; APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*.apk' ! -name '*-debug.apk' -print -quit)"; if [ -z "${APK}" ]; then APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name '*-debug.apk' -print -quit)"; fi; if [ -z "${APK}" ]; then echo "::error::APK not found in ${APK_DIR}"; find "${WORKSPACE}" -type f -name '*.apk' -print 2>/dev/null | head -50 || true; exit 1; fi; echo "Selected APK: ${APK}"; AAPT="${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"; APK_ID="$("${AAPT}" dump badging "${APK}" | awk -F"'" '/^package: name=/ {print $2; exit}')"; if [ "${APK_ID}" != "${APP_ID}" ]; then echo "::error::Unexpected APK package ID: expected ${APP_ID}, found ${APK_ID:-missing}"; exit 1; fi; adb install -r -g "${APK}"; adb logcat -c; adb shell am start -W -n "${APP_ID}/.QFieldActivity" || adb shell monkey -p "${APP_ID}" -c android.intent.category.LAUNCHER 1; sleep 90; adb exec-out screencap -p > "${WORKSPACE}/artifacts/apk/screenshot.png"; adb logcat -d > "${WORKSPACE}/artifacts/apk/logcat.txt"; echo "---- possible errors ----"; grep -iE "qml|fatal|crash|error|exception|ANR in" "${WORKSPACE}/artifacts/apk/logcat.txt" | grep -v "^.*GoogleApiManager" | head -100 || true; if ! adb shell pidof "${APP_ID}" >/dev/null 2>&1; then echo "::error::GeoCampo process did not remain active after startup"; exit 1; fi; if [ ! -s "${WORKSPACE}/artifacts/apk/screenshot.png" ] || [ "$(wc -c < "${WORKSPACE}/artifacts/apk/screenshot.png")" -lt 10000 ]; then echo "::error::Screenshot is missing or too small"; exit 1; fi; if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" "${WORKSPACE}/artifacts/apk/logcat.txt"; then echo "::error::Fatal error/ANR during startup; see logcat.txt"; exit 1; fi
+          script: bash "${GITHUB_WORKSPACE}/scripts/ci/android-smoke-test.sh"
 
       - name: 📤 Upload smoke test results
         if: always() && (github.event_name == 'pull_request' || inputs.smoke_test)
