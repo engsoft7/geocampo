@@ -73,6 +73,7 @@ class QfLayerObserver : public QObject
 
   signals:
     void layerEdited( const QString &layerId );
+    void deltaFileWriteFailed( const QString &layerName );
     void deltaFileWrapperChanged();
 
 

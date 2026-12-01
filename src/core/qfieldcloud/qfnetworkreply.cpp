@@ -97,17 +97,6 @@ void QfNetworkReply::initiateRequest()
   connect( mReply, &QNetworkReply::uploadProgress, this, &QfNetworkReply::uploadProgress );
   connect( mReply, &QNetworkReply::redirected, this, &QfNetworkReply::onRedirected );
   connect( this, &QfNetworkReply::redirectAllowed, mReply, &QNetworkReply::redirectAllowed );
-
-  // TODO remove this!!! temporary SSL workaround
-  connect( mReply, &QNetworkReply::sslErrors, this, [this]( const QList<QSslError> &errors ) {
-    for ( const QSslError &error : errors )
-      qDebug() << "SSL: " << error;
-
-    if ( !mRequest.url().host().endsWith( QStringLiteral( ".qfield.cloud" ) ) )
-    {
-      mReply->ignoreSslErrors( errors );
-    }
-  } );
 }
 
 void QfNetworkReply::onRedirected( const QUrl &url )

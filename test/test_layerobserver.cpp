@@ -164,6 +164,32 @@ TEST_CASE( "LayerObserver" )
   }
 
 
+  SECTION( "ReportsDeltaFileWriteFailure" )
+  {
+    int failureCount = 0;
+    QString failedLayerName;
+    QObject::connect( mLayerObserver.get(), &QfLayerObserver::deltaFileWriteFailed, [&]( const QString &layerName ) {
+      failureCount++;
+      failedLayerName = layerName;
+    } );
+
+    const QString deltaFileName = mLayerObserver->deltaFileWrapper()->fileName();
+    REQUIRE( QFile::remove( deltaFileName ) );
+    REQUIRE( QDir().mkdir( deltaFileName ) );
+
+    QgsFeature feature( mLayer->fields() );
+    feature.setAttribute( QStringLiteral( "fid" ), 1003 );
+    feature.setAttribute( QStringLiteral( "str" ), "unsaved_delta" );
+    feature.setGeometry( QgsGeometry( new QgsPoint( 25.9657, 43.8356 ) ) );
+
+    REQUIRE( mLayer->startEditing() );
+    REQUIRE( mLayer->addFeature( feature ) );
+    REQUIRE( mLayer->commitChanges() );
+    REQUIRE( failureCount == 1 );
+    REQUIRE( failedLayerName == mLayer->name() );
+  }
+
+
   SECTION( "ObservesAdded" )
   {
     QgsFeature f1( mLayer->fields() );

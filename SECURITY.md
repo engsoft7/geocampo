@@ -1,11 +1,11 @@
-# Security Policy
+# Política de segurança
 
-## Supported Versions
+## Versões com suporte
 
-The only supported version is the latest published version. This can be found at https://github.com/opengisch/QField/releases/latest
+O GeoCampo oferece suporte à versão estável mais recente, disponível em [Releases](https://github.com/engsoft7/geocampo/releases/latest).
 
-## Reporting a Vulnerability
+## Relatar uma vulnerabilidade
 
-At OPENGIS.ch we take security very seriously, if you found a vulnerability, please get in touch with security@qfield.org.
+Não publique detalhes de uma vulnerabilidade em uma issue pública. Envie um relato privado aos mantenedores pela opção **Report a vulnerability** na aba **Security** deste repositório. Inclua a versão afetada, os passos para reproduzir e o impacto observado.
 
-We'll get back at you as soon as possible after analysing your report.
+Se a opção de relato privado não estiver disponível, abra uma [issue de contato](https://github.com/engsoft7/geocampo/issues/new) pedindo um canal privado. Não inclua detalhes técnicos nem dados sensíveis nessa issue.

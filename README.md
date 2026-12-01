@@ -41,7 +41,7 @@ próximos passos do GeoCampo são:
 4. Editor de layouts de impressão.
 5. Calculadora de campos e consultas por expressão.
 6. Georreferenciador de imagens.
-7. Tradução completa da interface para português do Brasil.
+7. Revisão contínua da interface herdada e cobertura dos textos novos em português do Brasil.
 
 ## Como baixar o APK
 

@@ -3507,6 +3507,10 @@ QFieldCloud</translation>
 <context>
     <name>QgisMobileapp</name>
     <message>
+        <source>Local changes for layer "%1" could not be saved for synchronization. Keep the project open and check storage and permissions.</source>
+        <translation>As alterações locais da camada "%1" não puderam ser salvas para sincronização. Mantenha o projeto aberto e verifique o armazenamento e as permissões.</translation>
+    </message>
+    <message>
         <source> Project Plugin</source>
         <translation> Plugin do projeto</translation>
     </message>

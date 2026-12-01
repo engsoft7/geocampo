@@ -5402,6 +5402,14 @@ ApplicationWindow {
     }
   }
 
+  Connections {
+    target: cloudProjectsModel.layerObserver
+
+    function onDeltaFileWriteFailed(layerName) {
+      displayToast(qsTr('Local changes for layer "%1" could not be saved for synchronization. Keep the project open and check storage and permissions.').arg(layerName), 'error');
+    }
+  }
+
   QfCloudDeltaHistory {
     id: qfieldCloudDeltaHistory
     objectName: "qfieldCloudDeltaHistory"

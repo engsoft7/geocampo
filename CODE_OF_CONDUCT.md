@@ -59,8 +59,9 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-community@opengis.ch.
+reported privately to the GeoCampo maintainers through the
+[engsoft7 GitHub profile](https://github.com/engsoft7). Please include a
+description of the behavior and, if possible, a link to the relevant discussion.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

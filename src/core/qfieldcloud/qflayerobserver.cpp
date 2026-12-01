@@ -265,8 +265,8 @@ void QfLayerObserver::onEditingStopped()
 
   if ( !mDeltaFileWrapper->toFile() )
   {
-    // TODO somehow indicate the user that writing failed
     QgsMessageLog::logMessage( QStringLiteral( "Failed writing JSON file" ) );
+    emit deltaFileWriteFailed( vl->name() );
   }
 
   if ( vl->source().contains( QStringLiteral( "data.gpkg" ) ) && mLocalAndSourcePkAttrAreEqual )
