@@ -40,9 +40,9 @@ jobs:
     timeout-minutes: 360
     env:
       # The smoke test builds for x86_64 so the APK runs on the emulator
-      TRIPLET: ${{ inputs.smoke_test && 'x64-android' || 'arm64-android' }}
+      TRIPLET: ${{ (inputs.smoke_test || github.event_name == 'pull_request') && 'x64-android' || 'arm64-android' }}
       ALL_FILES_ACCESS: 'OFF'
-      ARTIFACT_NAME: ${{ inputs.smoke_test && 'android-x64' || 'android-arm64' }}
+      ARTIFACT_NAME: ${{ (inputs.smoke_test || github.event_name == 'pull_request') && 'android-x64' || 'android-arm64' }}
       # Local vcpkg binary cache, kept between runs with actions/cache.
       # The upstream QField nuget feed is appended to this by cmake/VcpkgToolchain.cmake.
       VCPKG_DEFAULT_BINARY_CACHE: /home/runner/vcpkg-archives
@@ -279,7 +279,7 @@ jobs:
           path: /tmp/apk/*.apk
 
       - name: 🔌 Enable KVM for the emulator
-        if: inputs.smoke_test
+        if: github.event_name == 'pull_request' || inputs.smoke_test
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -288,7 +288,7 @@ jobs:
       # Installs the APK on an emulator, opens it and keeps what Android logged
       # (startup errors, QML errors, crashes) plus a screenshot.
       - name: 🧪 Smoke test on the emulator
-        if: inputs.smoke_test
+        if: github.event_name == 'pull_request' || inputs.smoke_test
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
@@ -321,7 +321,7 @@ jobs:
             if grep -qE "QQmlApplicationEngine failed|Fatal signal|FATAL EXCEPTION|ANR in" /tmp/apk/logcat.txt; then echo "::error::Falha fatal/ANR durante inicialização; consulte logcat.txt"; exit 1; fi
 
       - name: 📤 Upload smoke test results
-        if: always() && inputs.smoke_test
+        if: always() && (github.event_name == 'pull_request' || inputs.smoke_test)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: smoke-test-${{ github.run_id }}
